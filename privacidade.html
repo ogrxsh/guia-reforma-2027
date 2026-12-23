@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidade e Termos de Uso — Guia Reforma 2027</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F172A'/%3E%3Cpath d='M9.5 16.5l4.2 4.2 8.8-9.4' fill='none' stroke='%23FFFFFF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="description" content="Política de Privacidade e Termos de Uso do Guia Reforma 2027.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+        </span>
+        <span>Guia Reforma 2027</span>
+      </a>
+      <span class="header-meta" id="headerDateBadge">Verificado em 22/12/2026</span>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <a href="index.html" class="back-link">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      Voltar para o diagnóstico
+    </a>
+
+    <article class="card">
+      <h1 class="legal-title">Política de Privacidade e Termos de Uso — Guia Reforma 2027</h1>
+      <p class="legal-updated">Última atualização e verificação de conteúdo: <strong id="privacyDate">22/12/2026</strong>.</p>
+
+      <section class="legal-section">
+        <h2>1. Respostas do quiz</h2>
+        <p>As respostas que você seleciona no diagnóstico são processadas <strong>exclusivamente no seu navegador</strong>. Nenhuma informação financeira, faixa de faturamento ou quantidade de imóveis é enviada, rastreada ou salva em servidor.</p>
+      </section>
+
+      <section class="legal-section">
+        <h2>2. Dados coletados no formulário</h2>
+        <p>Quando você opta por receber o checklist gratuito, coletamos apenas <strong>nome e e-mail</strong> fornecidos voluntariamente para o envio do material solicitado e comunicações relacionadas ao Guia Reforma 2027.</p>
+      </section>
+
+      <section class="legal-section">
+        <h2>3. Armazenamento e descadastro</h2>
+        <p>Os e-mails cadastrados no formulário são gerenciados pela plataforma <strong>Brevo</strong>. Você pode cancelar sua inscrição a qualquer momento com <strong>1 clique</strong> no link de descadastro presente no rodapé de qualquer mensagem enviada.</p>
+      </section>
+
+      <section class="legal-section">
+        <h2>4. Aviso educativo</h2>
+        <p>O conteúdo deste site tem caráter estritamente informativo e educativo, verificado em <strong id="privacyDateInline">22/12/2026</strong>. As orientações não substituem consultoria contábil, fiscal ou jurídica individual para o seu caso específico.</p>
+      </section>
+
+      <section class="legal-section">
+        <h2>5. Contato para exclusão ou dúvidas</h2>
+        <p>Para solicitar a exclusão dos seus dados, tirar dúvidas sobre esta política ou entrar em contato sobre o guia, escreva para:</p>
+        <span class="contact-chip" id="contactEmailDisplay">SEU_EMAIL_AQUI</span>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p id="footerNotice">Conteúdo educativo verificado em 22/12/2026. Não substitui orientação contábil individual.</p>
+      <p><a href="index.html" class="footer-link">Voltar ao início</a></p>
+    </div>
+  </footer>
+
+  <script src="regras.js"></script>
+  <script>
+    (function () {
+      var dataVerif = typeof DATA_VERIFICACAO !== "undefined" ? DATA_VERIFICACAO : "22/12/2026";
+      var emailContato = typeof EMAIL_CONTATO !== "undefined" ? EMAIL_CONTATO : "SEU_EMAIL_AQUI";
+
+      var elHeader = document.getElementById("headerDateBadge");
+      var elDate1 = document.getElementById("privacyDate");
+      var elDate2 = document.getElementById("privacyDateInline");
+      var elFooter = document.getElementById("footerNotice");
+      var elEmail = document.getElementById("contactEmailDisplay");
+
+      if (elHeader) elHeader.textContent = "Verificado em " + dataVerif;
+      if (elDate1) elDate1.textContent = dataVerif;
+      if (elDate2) elDate2.textContent = dataVerif;
+      if (elFooter) elFooter.textContent = "Conteúdo educativo verificado em " + dataVerif + ". Não substitui orientação contábil individual.";
+      if (elEmail) elEmail.textContent = emailContato;
+    })();
+  </script>
+</body>
+</html>
