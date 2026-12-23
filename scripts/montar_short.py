@@ -45,7 +45,7 @@ ROTEIRO_PADRAO = [
     {
         "tag": "ADIAMENTO STF",
         "cor_tag": "verde",
-        "titulo": "1º de março de 2027: CBS / IBS / IS",
+        "titulo": "1º de março de 2027: CBS/IBS/IS",
         "texto": "A cobrança foi adiada para março por decisão do STF, ainda pendente de referendo.",
         "rodape": "Fonte verificada em 22/12/2026",
         "duracao": 4.5,
@@ -151,7 +151,7 @@ def desenhar_slide(slide: dict, indice: int, total: int, saida_png: Path):
         y += 68
 
     # Rodapé dentro do card
-    fonte_rodape = carregar_fonte(32, negrito=True)
+    fonte_rodape = carregar_fonte(26, negrito=True)
     draw.line(
         [margem_x + 60, card_bottom - 140, LARGURA - margem_x - 60, card_bottom - 140],
         fill=COR_BORDA,
