@@ -10,6 +10,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <style>
+    .header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .header-offer-link{font-size:.8rem;font-weight:700;color:var(--blue);white-space:nowrap;text-decoration:none}
+    .header-offer-link:hover{text-decoration:underline}
+    .hero-direct-link{display:inline-block;margin-top:4px;font-size:.9rem;font-weight:600;color:var(--text-secondary);text-decoration:underline;text-underline-offset:3px;text-align:center}
+    .hero-direct-link:hover{color:var(--blue)}
+    .offer-trust-line{margin:10px 0 0;font-size:.82rem;font-weight:600;color:var(--text-secondary);text-align:center}
+    .offer-no-action{margin:0 0 14px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--green-soft);border:1px solid var(--green-border);color:#166534;font-size:.9rem;font-weight:600}
+    .lead-card--downsell{background:var(--surface-subtle);box-shadow:none;border-style:dashed;padding:20px}
+    .lead-card--downsell .lead-title{font-size:1.08rem}
+    .lead-card--downsell .lead-desc{font-size:.88rem;margin-bottom:14px}
+    .mobile-sticky-bar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:none;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--border-strong);box-shadow:0 -4px 16px rgba(15,23,42,.08)}
+    .mobile-sticky-bar.is-visible{display:flex}
+    .mobile-sticky-title{font-family:var(--font-display);font-size:.9rem;font-weight:800;color:var(--text);white-space:nowrap}
+    .mobile-sticky-btn{min-height:38px;padding:8px 14px;width:auto;font-size:.86rem;white-space:nowrap}
+    body.has-sticky-bar{padding-bottom:68px}
+    @media (min-width:768px){.mobile-sticky-bar,.mobile-sticky-bar.is-visible{display:none!important}body.has-sticky-bar{padding-bottom:0}}
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -23,7 +41,10 @@
         </span>
         <span>Guia Reforma 2027</span>
       </a>
-      <span class="header-meta" id="headerDateBadge">Verificado em 22/12/2026</span>
+      <div class="header-actions">
+        <span class="header-meta" id="headerDateBadge">Verificado em 23/12/2026</span>
+        <a href="#oferta" class="header-offer-link" id="headerOfferLink">Plano Completo →</a>
+      </div>
     </div>
     <div class="quiz-progress-bar" id="quizProgressBar" aria-hidden="true">
       <div class="quiz-progress-fill" id="quizProgressFill"></div>
@@ -42,7 +63,7 @@
         </div>
 
         <h1 id="heroHeading" class="hero-title">Reforma 2027: descubra em 1 minuto o que realmente muda para o seu bolso</h1>
-        <p class="hero-subtitle" id="heroSubtitle">Sem boatos e sem economês. Diagnóstico gratuito atualizado em 22/12/2026.</p>
+        <p class="hero-subtitle" id="heroSubtitle">Sem boatos e sem economês. Diagnóstico gratuito atualizado em 23/12/2026.</p>
 
         <div class="hero-actions">
           <button type="button" class="btn btn-primary" id="btnStartQuiz">
@@ -52,6 +73,7 @@
               <polyline points="12 5 19 12 12 19"></polyline>
             </svg>
           </button>
+          <a href="#oferta" class="hero-direct-link" id="heroDirectOfferLink">Já sei meu enquadramento? Ir direto para o Plano Completo 2027</a>
         </div>
 
         <div class="hero-reassurance">
@@ -74,14 +96,14 @@
 
       <div class="facts-strip" aria-label="Resumo rápido de datas oficiais">
         <div class="fact-tile">
-          <div class="fact-label fact-label--red">Data mantida</div>
-          <div class="fact-value">1º de janeiro de 2027</div>
-          <p class="fact-note">NFS-e de locação continua prevista para esta data.</p>
+          <div class="fact-label fact-label--green">Data oficial unificada</div>
+          <div class="fact-value">1º de março de 2027</div>
+          <p class="fact-note">CBS, IBS, IS e NFS-e de aluguel.</p>
         </div>
         <div class="fact-tile">
-          <div class="fact-label fact-label--green">Adiamento STF</div>
-          <div class="fact-value">1º de março de 2027</div>
-          <p class="fact-note">Cobrança de CBS/IBS/IS (ainda pendente de referendo).</p>
+          <div class="fact-label fact-label--green">Base oficial</div>
+          <div class="fact-value">Ato Conjunto nº 27</div>
+          <p class="fact-note">RFB/CGIBS — publicado no DOU em 23/12/2026.</p>
         </div>
       </div>
     </section>
@@ -141,40 +163,18 @@
         </div>
       </article>
 
-      <!-- Card de Captura de Lead (Brevo) -->
-      <section class="lead-card" id="brevoCard" aria-labelledby="leadHeading">
-        <div class="lead-eyebrow">Checklist gratuito</div>
-        <h3 id="leadHeading" class="lead-title">Receba o checklist prático no seu e-mail</h3>
-        <p class="lead-desc">Enviamos um resumo direto com as datas oficiais e os próximos passos para o seu perfil — e avisamos se houver alteração após o referendo do STF.</p>
-
-        <!-- COLE O CÓDIGO DO <form> DO BREVO AQUI -->
-        <form class="lead-form" id="brevoProvisionalForm" novalidate>
-          <div class="form-field">
-            <label for="leadName" class="form-label">Nome</label>
-            <input type="text" id="leadName" name="NOME" class="form-input" placeholder="Como podemos te chamar?" autocomplete="given-name" required>
-          </div>
-          <div class="form-field">
-            <label for="leadEmail" class="form-label">E-mail</label>
-            <input type="email" id="leadEmail" name="EMAIL" class="form-input" placeholder="voce@exemplo.com.br" autocomplete="email" required>
-          </div>
-          <button type="submit" class="btn btn-primary" id="btnLeadSubmit">Receber checklist gratuito no e-mail</button>
-          <p class="lead-feedback" id="leadFeedback" role="status"></p>
-        </form>
-
-        <p class="lead-privacy-note">Sem spam. Cancelamento em 1 clique quando quiser. Veja a <a href="privacidade.html">Política de Privacidade</a>.</p>
-      </section>
-
-      <!-- Card de Oferta do Guia Completo -->
-      <section class="offer-card" aria-labelledby="offerHeading">
-        <div class="offer-eyebrow">Plano prático 2027</div>
-        <h3 id="offerHeading" class="offer-title">Quer saber exatamente o que fazer antes de janeiro e março?</h3>
-        <p class="offer-desc">O Guia Completo transforma as regras oficiais em um roteiro passo a passo para evitar erro de enquadramento, multa ou imposto pago a mais.</p>
+      <!-- Bloco 1: Card de Oferta do Plano Completo (Destaque) -->
+      <section class="offer-card" id="oferta" aria-labelledby="offerHeading">
+        <div class="offer-eyebrow">PLANO PRÁTICO 2027</div>
+        <h3 id="offerHeading" class="offer-title">Plano Completo 2027: passo a passo para o seu caso</h3>
+        <p class="offer-no-action hidden" id="offerNoActionNote"></p>
+        <p class="offer-desc" id="offerDesc">O Guia Completo transforma as regras oficiais (CBS, IBS, IS e NFS-e de aluguel em 1º de março de 2027 — Ato Conjunto RFB/CGIBS nº 27, DOU 23/12/2026) em um roteiro prático sem economês.</p>
         <ul class="offer-list">
           <li>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-            <span>Passo a passo para aluguel PF (incluindo preparo para NFS-e de locação)</span>
+            <span>Passo a passo para aluguel PF (incluindo preparo para NFS-e de aluguel)</span>
           </li>
           <li>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -189,24 +189,52 @@
             <span>Checklist de conversa com seu contador e cronograma atualizado</span>
           </li>
         </ul>
-        <a href="https://SEU_CHECKOUT_AQUI" class="btn btn-dark" id="checkoutCtaLink" target="_blank" rel="noopener noreferrer">
-          Acessar Plano de Ação Completo 2027
+        <a href="#oferta" class="btn btn-dark" id="checkoutCtaLink" data-origem="direto">
+          Quero o Plano Completo 2027 (acesso imediato)
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12"></line>
             <polyline points="12 5 19 12 12 19"></polyline>
           </svg>
         </a>
-        <p class="offer-footnote">Conteúdo direto ao ponto, sem juridiquês.</p>
+        <p class="offer-trust-line">Pix ou cartão • Entrega imediata no e-mail • Garantia de 7 dias</p>
+      </section>
+
+      <!-- Bloco 2: Captura de Lead (Downsell discreto - Brevo) -->
+      <section class="lead-card lead-card--downsell" id="brevoCard" aria-labelledby="leadHeading">
+        <div class="lead-eyebrow">Checklist gratuito</div>
+        <h3 id="leadHeading" class="lead-title">Ainda não quer o plano completo? Receba o checklist resumido no e-mail</h3>
+        <p class="lead-desc">Enviamos um resumo direto com a data oficial de 1º de março de 2027 (Ato Conjunto RFB/CGIBS nº 27, DOU 23/12/2026) e os pontos essenciais do seu perfil.</p>
+
+        <!-- COLE O CÓDIGO DO <form> DO BREVO AQUI -->
+        <form class="lead-form" id="brevoProvisionalForm" novalidate>
+          <div class="form-field">
+            <label for="leadName" class="form-label">Nome</label>
+            <input type="text" id="leadName" name="NOME" class="form-input" placeholder="Como podemos te chamar?" autocomplete="given-name" required>
+          </div>
+          <div class="form-field">
+            <label for="leadEmail" class="form-label">E-mail</label>
+            <input type="email" id="leadEmail" name="EMAIL" class="form-input" placeholder="voce@exemplo.com.br" autocomplete="email" required>
+          </div>
+          <button type="submit" class="btn btn-secondary" id="btnLeadSubmit">Receber checklist resumido no e-mail</button>
+          <p class="lead-feedback" id="leadFeedback" role="status"></p>
+        </form>
+
+        <p class="lead-privacy-note">Sem spam. Cancelamento em 1 clique quando quiser. Veja a <a href="privacidade.html">Política de Privacidade</a>.</p>
       </section>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p id="footerNotice">Conteúdo educativo verificado em 22/12/2026. Não substitui orientação contábil individual.</p>
+      <p id="footerNotice">Conteúdo educativo verificado em 23/12/2026. Não substitui orientação contábil individual.</p>
       <p><a href="privacidade.html" class="footer-link">Política de Privacidade e Termos</a></p>
     </div>
   </footer>
+
+  <div class="mobile-sticky-bar" id="mobileStickyBar" role="region" aria-label="Atalho para o Plano Completo 2027">
+    <span class="mobile-sticky-title">Plano Completo 2027</span>
+    <a href="#oferta" class="btn btn-primary mobile-sticky-btn" id="mobileStickyBtn">Liberar Acesso</a>
+  </div>
 
   <script src="regras.js"></script>
   <script src="app.js"></script>
