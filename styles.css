@@ -955,7 +955,7 @@ section#oferta.offer-card .offer-recommended-badge {
 }
 
 section#oferta.offer-card .offer-eyebrow {
-  color: #93C5FD;
+  color: #F5B700;
 }
 
 .offer-title {
@@ -1009,7 +1009,7 @@ section#oferta.offer-card .offer-list li {
 }
 
 section#oferta.offer-card .offer-list svg {
-  color: #60A5FA !important;
+  color: #F5B700 !important;
 }
 
 section#oferta.offer-card .offer-price-box {
