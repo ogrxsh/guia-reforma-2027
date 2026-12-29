@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261229b">
   <style>
     .header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
     .header-offer-link{font-size:.8rem;font-weight:700;color:var(--blue);white-space:nowrap;text-decoration:none}
@@ -18,6 +18,22 @@
     .hero-direct-link:hover{color:var(--blue)}
     .offer-trust-line{margin:10px 0 0;font-size:.82rem;font-weight:600;color:var(--text-secondary);text-align:center}
     .offer-no-action{margin:0 0 14px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--green-soft);border:1px solid var(--green-border);color:#166534;font-size:.9rem;font-weight:600}
+    /* Dark Card exclusivo para #oferta */
+    section#oferta.offer-card{background:#0D1117!important;color:#F4F6F8!important;border:1.5px solid #30363D!important;box-shadow:0 16px 36px rgba(13,17,23,.24);overflow:hidden;position:relative;padding:0 20px 26px}
+    .offer-recommended-badge{margin:0 -20px 20px;padding:10px 20px;background:var(--blue);color:#FFFFFF;font-family:var(--font-display);font-size:.76rem;font-weight:800;letter-spacing:.08em;text-align:center;text-transform:uppercase}
+    @media (min-width:640px){section#oferta.offer-card{padding:0 32px 32px}.offer-recommended-badge{margin:0 -32px 24px;padding:11px 32px}}
+    section#oferta.offer-card .offer-eyebrow{color:#93C5FD!important}
+    section#oferta.offer-card .offer-title{color:#F4F6F8!important}
+    section#oferta.offer-card .offer-desc{color:#C9D1D9!important}
+    section#oferta.offer-card .offer-list li{color:#E6EDF3!important}
+    section#oferta.offer-card .offer-list li svg{color:#60A5FA!important}
+    section#oferta.offer-card .offer-no-action{background:rgba(22,101,52,.22);border-color:rgba(74,222,128,.35);color:#BBF7D0}
+    .offer-price-box{margin:18px 0 16px;padding:14px 16px;border-radius:var(--radius-sm);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);text-align:center}
+    .offer-price-value{display:block;font-family:var(--font-display);font-size:2.1rem;font-weight:800;line-height:1.1;color:#FFFFFF;letter-spacing:-.02em}
+    .offer-price-sub{display:block;margin-top:4px;font-size:.88rem;color:#C9D1D9}
+    section#oferta.offer-card a#checkoutCtaLink.btn,section#oferta.offer-card .offer-cta-btn{background:var(--blue)!important;color:#FFFFFF!important;border-color:var(--blue)!important}
+    section#oferta.offer-card a#checkoutCtaLink.btn:hover,section#oferta.offer-card a#checkoutCtaLink.btn:focus-visible{background:var(--blue-hover)!important;border-color:var(--blue-hover)!important}
+    section#oferta.offer-card .offer-trust-line{color:#9CA3AF!important}
     .lead-card--downsell{background:var(--surface-subtle);box-shadow:none;border-style:dashed;padding:20px}
     .lead-card--downsell .lead-title{font-size:1.08rem}
     .lead-card--downsell .lead-desc{font-size:.88rem;margin-bottom:14px}
@@ -165,6 +181,7 @@
 
       <!-- Bloco 1: Card de Oferta do Plano Completo (Destaque) -->
       <section class="offer-card" id="oferta" aria-labelledby="offerHeading">
+        <div class="offer-recommended-badge">PRÓXIMO PASSO RECOMENDADO</div>
         <div class="offer-eyebrow">PLANO PRÁTICO 2027</div>
         <h3 id="offerHeading" class="offer-title">Plano Completo 2027: passo a passo para o seu caso</h3>
         <p class="offer-no-action hidden" id="offerNoActionNote"></p>
@@ -189,14 +206,18 @@
             <span>Checklist de conversa com seu contador e cronograma atualizado</span>
           </li>
         </ul>
-        <a href="#oferta" class="btn btn-dark" id="checkoutCtaLink" data-origem="direto">
+        <div class="offer-price-box">
+          <strong class="offer-price-value">R$ 47</strong>
+          <span class="offer-price-sub">à vista no Pix ou até 12x de R$ 4,70</span>
+        </div>
+        <a href="#oferta" class="btn btn-primary offer-cta-btn" id="checkoutCtaLink" data-origem="direto">
           Quero o Plano Completo 2027 (acesso imediato)
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12"></line>
             <polyline points="12 5 19 12 12 19"></polyline>
           </svg>
         </a>
-        <p class="offer-trust-line">Pix ou cartão • Entrega imediata no e-mail • Garantia de 7 dias</p>
+        <p class="offer-trust-line">Pix ou cartão • Entrega imediata • Garantia de 7 dias</p>
       </section>
 
       <!-- Bloco 2: Captura de Lead (Downsell discreto - Brevo) -->
@@ -237,6 +258,6 @@
   </div>
 
   <script src="regras.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261229b"></script>
 </body>
 </html>

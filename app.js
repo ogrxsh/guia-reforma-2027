@@ -126,7 +126,11 @@
     const origem = getOrigemAtual();
     el.checkoutCtaLink.dataset.origem = origem;
     const rawUrl = typeof CHECKOUT_URL === "string" && CHECKOUT_URL.trim() ? CHECKOUT_URL.trim() : "#oferta";
-    if (rawUrl.indexOf("SEU_CHECKOUT_AQUI") !== -1 || rawUrl === "#oferta") {
+    if (
+      rawUrl.indexOf("SEU_CHECKOUT_AQUI") !== -1 ||
+      rawUrl.indexOf("COLE_AQUI") !== -1 ||
+      rawUrl === "#oferta"
+    ) {
       el.checkoutCtaLink.href = "#oferta";
       el.checkoutCtaLink.removeAttribute("target");
       el.checkoutCtaLink.removeAttribute("rel");

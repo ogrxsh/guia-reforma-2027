@@ -910,6 +910,41 @@ input {
   }
 }
 
+section#oferta.offer-card {
+  background: #0D1117 !important;
+  color: #F4F6F8 !important;
+  border: 1.5px solid #30363D !important;
+  box-shadow: 0 16px 36px rgba(13, 17, 23, 0.24);
+  overflow: hidden;
+  padding: 0 20px 26px;
+}
+
+@media (min-width: 640px) {
+  section#oferta.offer-card {
+    padding: 0 32px 32px;
+  }
+}
+
+section#oferta.offer-card .offer-recommended-badge {
+  margin: 0 -20px 20px;
+  padding: 10px 20px;
+  background: var(--blue);
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+@media (min-width: 640px) {
+  section#oferta.offer-card .offer-recommended-badge {
+    margin: 0 -32px 24px;
+    padding: 11px 32px;
+  }
+}
+
 .offer-eyebrow {
   font-size: 0.76rem;
   font-weight: 800;
@@ -917,6 +952,10 @@ input {
   letter-spacing: 0.06em;
   color: var(--green);
   margin-bottom: 6px;
+}
+
+section#oferta.offer-card .offer-eyebrow {
+  color: #93C5FD;
 }
 
 .offer-title {
@@ -928,10 +967,18 @@ input {
   color: var(--text);
 }
 
+section#oferta.offer-card .offer-title {
+  color: #F4F6F8 !important;
+}
+
 .offer-desc {
   margin: 0 0 16px;
   font-size: 0.95rem;
   color: var(--text-secondary);
+}
+
+section#oferta.offer-card .offer-desc {
+  color: #C9D1D9 !important;
 }
 
 .offer-list {
@@ -951,10 +998,61 @@ input {
   color: var(--text-secondary);
 }
 
+section#oferta.offer-card .offer-list li {
+  color: #E6EDF3 !important;
+}
+
 .offer-list svg {
   color: var(--green);
   flex-shrink: 0;
   margin-top: 3px;
+}
+
+section#oferta.offer-card .offer-list svg {
+  color: #60A5FA !important;
+}
+
+section#oferta.offer-card .offer-price-box {
+  margin: 18px 0 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+
+section#oferta.offer-card .offer-price-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+
+section#oferta.offer-card .offer-price-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.88rem;
+  color: #C9D1D9;
+}
+
+section#oferta.offer-card a#checkoutCtaLink.btn,
+section#oferta.offer-card .offer-cta-btn {
+  background: var(--blue) !important;
+  color: #FFFFFF !important;
+  border-color: var(--blue) !important;
+}
+
+section#oferta.offer-card a#checkoutCtaLink.btn:hover,
+section#oferta.offer-card .offer-cta-btn:hover {
+  background: var(--blue-hover) !important;
+  border-color: var(--blue-hover) !important;
+}
+
+section#oferta.offer-card .offer-trust-line {
+  color: #9CA3AF !important;
 }
 
 .offer-footnote {
