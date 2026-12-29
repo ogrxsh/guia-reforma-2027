@@ -928,8 +928,8 @@ section#oferta.offer-card {
 section#oferta.offer-card .offer-recommended-badge {
   margin: 0 -20px 20px;
   padding: 10px 20px;
-  background: var(--blue);
-  color: #FFFFFF;
+  background: #F5B700;
+  color: #0D1117;
   font-family: var(--font-display);
   font-size: 0.76rem;
   font-weight: 800;
@@ -1027,7 +1027,7 @@ section#oferta.offer-card .offer-price-value {
   font-size: 2.1rem;
   font-weight: 800;
   line-height: 1.1;
-  color: #FFFFFF;
+  color: #F5B700;
   letter-spacing: -0.02em;
 }
 
