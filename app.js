@@ -121,7 +121,7 @@
       .trim();
   }
 
-  const KIWIFY_CHECKOUT_URL = "https://pay.kiwify.com.br/eDuib0B";
+  const KIWIFY_CHECKOUT_URL = "https://kiwify.app/e1DAU60";
 
   function updateCheckoutLink() {
     if (!el.checkoutCtaLink) return;
