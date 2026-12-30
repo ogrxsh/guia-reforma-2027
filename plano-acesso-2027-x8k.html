@@ -88,28 +88,6 @@
       line-height: 1.15;
     }
 
-    .btn-back-cat {
-      appearance: none;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-secondary);
-      font-family: inherit;
-      font-size: 0.78rem;
-      font-weight: 600;
-      padding: 6px 11px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .btn-back-cat:hover {
-      background: var(--surface);
-      border-color: #484F58;
-      color: var(--text);
-    }
-
     .official-badge {
       display: inline-flex;
       align-items: center;
@@ -225,72 +203,6 @@
     .onboard-card:hover .onboard-arrow {
       color: var(--text);
       transform: translateX(2px);
-    }
-
-    /* Bloco 2: Seletor de Perfil (Abas fixas no painel) */
-    .profile-nav-wrap {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      margin: 0 -16px 16px;
-      padding: 10px 16px;
-      background: rgba(13, 17, 23, 0.94);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border-soft);
-    }
-
-    .profile-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      max-width: 560px;
-      margin: 0 auto;
-    }
-
-    .profile-tab {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text-muted);
-      border-radius: var(--radius-sm);
-      min-height: 50px;
-      padding: 8px 6px;
-      font-family: inherit;
-      font-size: 0.78rem;
-      font-weight: 600;
-      line-height: 1.2;
-      text-align: center;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.1s ease;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .profile-tab:active {
-      transform: scale(0.98);
-    }
-
-    .profile-tab:hover {
-      border-color: #484F58;
-      color: var(--text-secondary);
-    }
-
-    .profile-tab.is-active {
-      background: var(--blue-soft);
-      border-color: var(--blue);
-      color: var(--text);
-      font-weight: 700;
-    }
-
-    .profile-tab svg {
-      width: 15px;
-      height: 15px;
-      opacity: 0.9;
     }
 
     /* Cards Base */
@@ -766,13 +678,6 @@
       .app-title {
         font-size: 1.6rem;
       }
-
-      .profile-tab {
-        flex-direction: row;
-        gap: 7px;
-        min-height: 46px;
-        font-size: 0.84rem;
-      }
     }
   </style>
 </head>
@@ -782,7 +687,6 @@
     <header class="top-header">
       <div class="top-brand-row">
         <h1 class="app-title">Plano Prático 2027</h1>
-        <button type="button" class="btn-back-cat is-hidden" id="btnSwitchCategory">← Trocar categoria</button>
       </div>
       <div class="official-badge" role="note">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -858,34 +762,6 @@
 
     <!-- Painel do Perfil (oculto até selecionar uma categoria) -->
     <div id="dashboardView" class="is-hidden">
-      <!-- Bloco 2: Seletor de Perfil (Abas fixas) -->
-      <nav class="profile-nav-wrap" aria-label="Selecionar perfil tributário">
-        <div class="profile-tabs" role="tablist">
-          <button type="button" class="profile-tab" role="tab" id="tab-aluguel" data-profile="aluguel" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 10.5L12 3l9 7.5"></path>
-              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
-            </svg>
-            <span>Aluguel PF</span>
-          </button>
-          <button type="button" class="profile-tab" role="tab" id="tab-mei" data-profile="mei" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-              <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
-            </svg>
-            <span>MEI / Autônomo</span>
-          </button>
-          <button type="button" class="profile-tab" role="tab" id="tab-simples" data-profile="simples" aria-selected="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
-              <path d="M9 22v-4h6v4"></path>
-              <path d="M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"></path>
-            </svg>
-            <span>Simples Nacional</span>
-          </button>
-        </div>
-      </nav>
-
       <main id="profilePanel" role="tabpanel" aria-live="polite">
         <!-- Bloco 3: Card "Seu Diagnóstico Agora" -->
         <section class="card" aria-labelledby="diagHeading">
@@ -1178,11 +1054,9 @@
       };
 
       const el = {
-        btnSwitchCategory: document.getElementById("btnSwitchCategory"),
         onboardingView: document.getElementById("onboardingView"),
         onboardCards: Array.from(document.querySelectorAll("[data-select-profile]")),
         dashboardView: document.getElementById("dashboardView"),
-        tabs: Array.from(document.querySelectorAll(".profile-tab")),
         panel: document.getElementById("profilePanel"),
         diagEyebrow: document.getElementById("diagEyebrow"),
         diagList: document.getElementById("diagList"),
@@ -1255,7 +1129,6 @@
         activeProfileId = null;
         safeStorageRemove(STORAGE_PROFILE_KEY);
 
-        el.btnSwitchCategory.classList.add("is-hidden");
         el.dashboardView.classList.add("is-hidden");
         el.onboardingView.classList.remove("is-hidden");
 
@@ -1329,13 +1202,6 @@
 
         el.onboardingView.classList.add("is-hidden");
         el.dashboardView.classList.remove("is-hidden");
-        el.btnSwitchCategory.classList.remove("is-hidden");
-
-        el.tabs.forEach(function (tab) {
-          const selected = tab.dataset.profile === profile.id;
-          tab.classList.toggle("is-active", selected);
-          tab.setAttribute("aria-selected", selected ? "true" : "false");
-        });
 
         el.diagEyebrow.textContent = "Perfil: " + profile.label;
         el.diagList.innerHTML =
@@ -1501,21 +1367,17 @@
       el.onboardCards.forEach(function (card) {
         card.addEventListener("click", function () {
           const target = card.dataset.selectProfile;
+          const profile = PROFILES[target];
+          if (!profile) return;
+          const confirmed = window.confirm(
+            "Deseja acessar o painel de " +
+              profile.label +
+              "? Seu acesso ficará fixo neste perfil."
+          );
+          if (!confirmed) return;
           renderProfile(target, true);
           window.scrollTo({ top: 0, behavior: "smooth" });
         });
-      });
-
-      el.tabs.forEach(function (tab) {
-        tab.addEventListener("click", function () {
-          const target = tab.dataset.profile;
-          if (target === activeProfileId) return;
-          renderProfile(target, true);
-        });
-      });
-
-      el.btnSwitchCategory.addEventListener("click", function () {
-        showOnboarding(true);
       });
 
       el.btnCopyPending.addEventListener("click", handleCopyPending);
