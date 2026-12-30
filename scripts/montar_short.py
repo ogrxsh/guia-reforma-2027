@@ -1,552 +1,714 @@
+#!/usr/bin/env python3
+"""Gerador reutilizável de tipografia cinética (1080x1920, 30 FPS).
+
+Lê todas as cenas, textos e falas do arquivo externo `roteiro.json` e renderiza
+cada cena usando o tema visual especificado:
+  - gancho_mito: fundo #0D1117, texto #F4F6F8, X vermelho (#FF4D4F) com micro-shake
+  - virada_clara: inversão total (fundo #F4F6F8, texto #0D1117 em punch-in)
+  - prova_documento: fundo #0D1117, card #161B22, borda #30363D, marca-texto #F5B700
+  - pratica: fundo #0D1117, texto #F4F6F8, sublinhado/selo fino #F5B700 na palavra-chave
+  - cta_final: fundo #0D1117, card #161B22, texto #F4F6F8, botão/seta #00D084
+
+Quando `USAR_EDGE_TTS=1`, gera narração via edge-tts (pt-BR-AntonioNeural, +15%).
+"""
+
+from __future__ import annotations
+
+import asyncio
 import json
+import math
 import os
-import random
 import subprocess
-import textwrap
+import sys
+import tempfile
 from pathlib import Path
+from typing import Any
+
 from PIL import Image, ImageDraw, ImageFont
 
-# Resolução vertical (Shorts / Reels / TikTok)
-LARGURA, ALTURA = 1080, 1920
-FPS = 30
-TRANSICAO_DUR = 0.45
+# ---------------------------------------------------------------------------
+# Configurações globais e paleta obrigatória
+# ---------------------------------------------------------------------------
+DEFAULT_WIDTH = 1080
+DEFAULT_HEIGHT = 1920
+DEFAULT_FPS = 30
+DEFAULT_VOICE = "pt-BR-AntonioNeural"
+DEFAULT_RATE = "+15%"
 
-# Paleta Jornal Impresso / Editorial Econômico
-COR_PAPEL = "#F4F1EA"
-COR_PAPEL_ESCURO = "#1A1F29"
-COR_CARD_PAPEL = "#FFFFFF"
-COR_TINTA = "#111827"
-COR_TINTA_CLARA = "#F4F1EA"
-COR_SUB = "#374151"
-COR_SUB_CLARA = "#D1D5DB"
-COR_LINHA = "#9CA3AF"
-COR_LINHA_CLARA = "#4B5563"
+# Safe zone obrigatória: x ∈ [64, 884] (máx 820px), y ∈ [220, 1440]
+SAFE_X_MIN = 64
+SAFE_X_MAX = 884
+SAFE_WIDTH = SAFE_X_MAX - SAFE_X_MIN  # 820px
+SAFE_Y_MIN = 220
+SAFE_Y_MAX = 1440
+SAFE_HEIGHT = SAFE_Y_MAX - SAFE_Y_MIN  # 1220px
+SAFE_CENTER_X = (SAFE_X_MIN + SAFE_X_MAX) // 2
+SAFE_CENTER_Y = (SAFE_Y_MIN + SAFE_Y_MAX) // 2
 
-COR_VERMELHO = "#B91C1C"
-COR_VERDE = "#15803D"
-COR_AZUL = "#1D4ED8"
+# Paleta de cores exata
+COLOR_DARK_BG = "#0D1117"
+COLOR_CARD_BG = "#161B22"
+COLOR_CARD_BORDER = "#30363D"
+COLOR_LIGHT = "#F4F6F8"
+COLOR_RED_X = "#FF4D4F"
+COLOR_YELLOW = "#F5B700"
+COLOR_GREEN = "#00D084"  # Uso exclusivo no cta_final
 
-DESTAQUES = {
-    "vermelho": COR_VERMELHO,
-    "verde": COR_VERDE,
-    "azul": COR_AZUL,
-}
+FONT_CANDIDATES = (
+    "/data/data/com.termux/files/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+)
 
-# Margens e limite horizontal seguro para todos os textos (x: 64px–884px, largura máx. 820px)
-MARGEM_X = 64
-MAX_LARGURA_TEXTO = 820
-
-# Roteiro padrão (3.5s a 9.0s por página para leitura confortável)
-ROTEIRO_PADRAO = [
-    {
-        "tema": "escuro",
-        "caderno": "EDIÇÃO EXTRA • TRIBUTOS",
-        "cor": "vermelho",
-        "manchete": "ESQUEÇA JANEIRO",
-        "linha_fina": "Ato Conjunto RFB/CGIBS nº 27 unificou o calendário oficial da Reforma 2027.",
-        "destaque_label": "DATA OFICIAL UNIFICADA",
-        "destaque_valor": "01/03/2027",
-        "legenda": "Não é mais 1º de janeiro. O prazo oficial mudou.",
-        "rodape": "Atualizado em 23/12/2026",
-        "duracao": 4.8,
-    },
-    {
-        "tema": "claro",
-        "caderno": "CALENDÁRIO • 05s A 14s",
-        "cor": "verde",
-        "manchete": "O que começa em 1º de março",
-        "linha_fina": "Ato Conjunto RFB/CGIBS nº 27 (DOU 23/12/2026):",
-        "itens_unificados": [
-            ("CBS", "Contribuição federal sobre bens e serviços"),
-            ("IBS", "Imposto estadual e municipal unificado"),
-            ("IS", "Imposto seletivo sobre bens específicos"),
-        ],
-        "legenda": "Três tributos, uma única data de partida.",
-        "rodape": "Card único • CBS, IBS e IS",
-        "duracao": 9.0,
-    },
-    {
-        "tema": "claro",
-        "caderno": "MITO VS. FATO",
-        "cor": "azul",
-        "manchete": "PREPARE SEU CADASTRO",
-        "linha_fina": "Aluguel PF, MEI e Simples Nacional têm regras próprias de referência e NFS-e em 2027.",
-        "destaque_label": "BASE OFICIAL",
-        "destaque_valor": "Ato Conjunto nº 27",
-        "legenda": "Organize documentos antes de março.",
-        "rodape": "Evite erro de planejamento em 2027",
-        "duracao": 5.2,
-    },
-    {
-        "tema": "claro",
-        "caderno": "MITO VS. FATO",
-        "cor": "azul",
-        "manchete": "O limite não é mais R$ 240 mil por ano",
-        "linha_fina": "A referência atualizada é analisada junto com o critério de 4 ou mais imóveis alugados no CPF.",
-        "destaque_label": "REFERÊNCIA ATUALIZADA",
-        "destaque_valor": "~R$ 260,5 mil/ano",
-        "legenda": "Confira sua faixa real antes de decidir.",
-        "rodape": "Guia Reforma 2027 • Sem economês",
-        "duracao": 5.5,
-    },
-    {
-        "tema": "escuro",
-        "caderno": "SERVIÇO • GRATUITO",
-        "cor": "azul",
-        "manchete": "Descubra sua faixa em 1 minuto",
-        "mockup_cta": True,
-        "mockup_label": "SIMULADOR RÁPIDO • 1 MIN",
-        "mockup_titulo": "Diagnóstico Gratuito 2027",
-        "mockup_itens": ["Aluguel PF", "Autônomo / MEI", "Simples Nacional"],
-        "mockup_btn": "Começar agora →",
-        "legenda": "Toque no link da bio e faça o teste.",
-        "rodape": "Guia Reforma 2027 • Sem cadastro",
-        "duracao": 3.5,
-    },
-]
+MIN_FONT_SIZE = 72
+MAX_FONT_SIZE = 104
 
 
-def carregar_fonte(tamanho: int, negrito: bool = False, serifada: bool = False):
-    if serifada:
-        caminhos = (
-            [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
-                "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
-                "/usr/share/fonts/TTF/DejaVuSerif-Bold.ttf",
-            ]
-            if negrito
-            else [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
-                "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
-                "/usr/share/fonts/TTF/DejaVuSerif.ttf",
-            ]
-        )
-    else:
-        caminhos = (
-            [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                "/system/fonts/Roboto-Bold.ttf",
-                "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-            ]
-            if negrito
-            else [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/system/fonts/Roboto-Regular.ttf",
-                "/usr/share/fonts/TTF/DejaVuSans.ttf",
-            ]
-        )
-    for caminho in caminhos:
-        if os.path.exists(caminho):
-            return ImageFont.truetype(caminho, tamanho)
-    return ImageFont.load_default()
+# ---------------------------------------------------------------------------
+# Utilidades de fonte e texto (auto-wrap / auto-shrink)
+# ---------------------------------------------------------------------------
+def _load_bold_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    for path in FONT_CANDIDATES:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size=size)
+            except OSError:
+                continue
+    try:
+        return ImageFont.truetype("DejaVuSans-Bold.ttf", size=size)
+    except OSError:
+        return ImageFont.load_default()
 
 
-def largura_texto(draw: ImageDraw.ImageDraw, texto: str, fonte) -> int:
-    bbox = draw.textbbox((0, 0), texto, font=fonte)
-    return int(bbox[2] - bbox[0])
-
-
-def quebrar_por_largura(draw: ImageDraw.ImageDraw, texto: str, fonte, max_largura: int) -> list[str]:
-    """Quebra palavras garantindo que cada linha caiba em max_largura pixels."""
-    palavras = texto.split()
-    if not palavras:
-        return []
-    linhas: list[str] = []
-    atual = palavras[0]
-    for palavra in palavras[1:]:
-        candidato = f"{atual} {palavra}"
-        if largura_texto(draw, candidato, fonte) <= max_largura:
-            atual = candidato
-        else:
-            linhas.append(atual)
-            atual = palavra
-    linhas.append(atual)
-    return linhas
-
-
-def ajustar_texto_largura(
+def _text_size(
     draw: ImageDraw.ImageDraw,
-    texto: str,
-    max_largura: int,
-    tamanho_inicial: int,
-    tamanho_min: int = 20,
-    negrito: bool = False,
-    serifada: bool = False,
-    max_linhas: int = 3,
-):
-    """Auto-shrink + quebra de linha automática para nunca exceder max_largura (máx. 820px)."""
-    tamanho = tamanho_inicial
-    while tamanho >= tamanho_min:
-        fonte = carregar_fonte(tamanho, negrito=negrito, serifada=serifada)
-        linhas = quebrar_por_largura(draw, texto, fonte, max_largura)
-        todas_cabem = all(largura_texto(draw, ln, fonte) <= max_largura for ln in linhas)
-        if todas_cabem and len(linhas) <= max_linhas:
-            return fonte, linhas, tamanho
-        tamanho -= 2
-    fonte = carregar_fonte(tamanho_min, negrito=negrito, serifada=serifada)
-    linhas = quebrar_por_largura(draw, texto, fonte, max_largura)
-    return fonte, linhas, tamanho_min
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> tuple[int, int]:
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return bbox[2] - bbox[0], bbox[3] - bbox[1]
 
 
-def aplicar_textura_papel(draw: ImageDraw.ImageDraw, escuro: bool):
-    """Adiciona textura sutil de papel-jornal e sombra de lombada esquerda."""
-    rng = random.Random(42)
-    cor_ponto = "#252C3B" if escuro else "#E7E2D5"
-    for _ in range(1800):
-        x = rng.randint(0, LARGURA - 1)
-        y = rng.randint(0, ALTURA - 1)
-        draw.point((x, y), fill=cor_ponto)
-
-    # Sombra de dobra/lombada na borda esquerda (efeito jornal dobrado)
-    for i in range(42):
-        intensidade = int(20 * (1 - i / 42))
-        if escuro:
-            cor_sombra = (max(0, 10 - i // 6), max(0, 12 - i // 6), max(0, 18 - i // 6))
+def _wrap_text(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    max_width: int,
+) -> list[str]:
+    words = text.split()
+    if not words:
+        return []
+    lines: list[str] = []
+    current = words[0]
+    for word in words[1:]:
+        candidate = f"{current} {word}"
+        w, _ = _text_size(draw, candidate, font)
+        if w <= max_width:
+            current = candidate
         else:
-            cor_sombra = (244 - intensidade, 241 - intensidade, 234 - intensidade)
-        draw.line([(i, 0), (i, ALTURA)], fill=cor_sombra, width=1)
+            lines.append(current)
+            current = word
+    lines.append(current)
+    return lines
 
 
-def desenhar_slide(slide: dict, indice: int, total: int, saida_png: Path):
-    escuro = slide.get("tema") == "escuro"
+def fit_text_block(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_width: int,
+    max_height: int,
+    preferred_size: int = MAX_FONT_SIZE,
+    min_size: int = MIN_FONT_SIZE,
+    line_spacing: float = 1.18,
+) -> tuple[ImageFont.FreeTypeFont | ImageFont.ImageFont, list[str], int, int]:
+    """Aplica auto-wrap e auto-shrink sem cortar bordas."""
+    # Tenta dentro da faixa principal (72..104px) e só reduz abaixo se necessário
+    # para garantir que textos longos nunca ultrapassem a safe zone.
+    size = max(preferred_size, min_size)
+    floor = min(min_size, 36)
+    best: tuple[ImageFont.FreeTypeFont | ImageFont.ImageFont, list[str], int, int] | None = None
 
-    cor_fundo = COR_PAPEL_ESCURO if escuro else COR_PAPEL
-    cor_tinta = COR_TINTA_CLARA if escuro else COR_TINTA
-    cor_sub = COR_SUB_CLARA if escuro else COR_SUB
-    cor_linha = COR_LINHA_CLARA if escuro else COR_LINHA
-    cor_destaque = DESTAQUES.get(slide.get("cor", "azul"), COR_AZUL)
-    cor_card = "#242B38" if escuro else COR_CARD_PAPEL
+    while size >= floor:
+        font = _load_bold_font(size)
+        lines = _wrap_text(draw, text, font, max_width)
+        widths = [_text_size(draw, line, font)[0] for line in lines] or [0]
+        max_line_w = max(widths)
+        line_h = int(size * line_spacing)
+        total_h = max(line_h * len(lines), 1)
+        best = (font, lines, line_h, total_h)
+        if max_line_w <= max_width and total_h <= max_height:
+            return best
+        size -= 2
 
-    img = Image.new("RGB", (LARGURA, ALTURA), cor_fundo)
+    assert best is not None
+    return best
+
+
+def split_speech_blocks(text: str, min_words: int = 3, max_words: int = 5) -> list[str]:
+    """Divide a fala em blocos confortáveis de leitura (3 a 5 palavras)."""
+    words = text.split()
+    if not words:
+        return []
+    if len(words) <= max_words:
+        return [" ".join(words)]
+
+    chunks: list[list[str]] = []
+    idx = 0
+    while idx < len(words):
+        remaining = len(words) - idx
+        if remaining <= max_words:
+            chunks.append(words[idx:])
+            break
+        take = 4 if remaining >= 8 else max(min_words, min(max_words, remaining // 2 + remaining % 2))
+        chunks.append(words[idx : idx + take])
+        idx += take
+
+    if len(chunks) >= 2 and len(chunks[-1]) < min_words:
+        while len(chunks[-1]) < min_words and len(chunks[-2]) > min_words:
+            chunks[-1].insert(0, chunks[-2].pop())
+
+    return [" ".join(chunk) for chunk in chunks]
+
+
+# ---------------------------------------------------------------------------
+# Funções de easing e animação
+# ---------------------------------------------------------------------------
+def clamp01(value: float) -> float:
+    return max(0.0, min(1.0, value))
+
+
+def ease_out_cubic(t: float) -> float:
+    t = clamp01(t)
+    return 1.0 - (1.0 - t) ** 3
+
+
+def ease_out_back(t: float) -> float:
+    t = clamp01(t)
+    c1 = 1.70158
+    c3 = c1 + 1.0
+    return 1.0 + c3 * (t - 1.0) ** 3 + c1 * (t - 1.0) ** 2
+
+
+def hex_to_rgb(color: str) -> tuple[int, int, int]:
+    color = color.lstrip("#")
+    return int(color[0:2], 16), int(color[2:4], 16), int(color[4:6], 16)
+
+
+def draw_centered_lines(
+    draw: ImageDraw.ImageDraw,
+    lines: list[str],
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    center_x: int,
+    top_y: int,
+    line_h: int,
+    fill: str,
+    highlight_word: str | None = None,
+    highlight_color: str | None = None,
+    highlight_progress: float = 0.0,
+) -> None:
+    """Desenha linhas centralizadas dentro da safe zone com destaque opcional."""
+    norm_key = highlight_word.strip().upper().strip(".,!?") if highlight_word else ""
+    for i, line in enumerate(lines):
+        line_w, line_actual_h = _text_size(draw, line, font)
+        x = center_x - line_w // 2
+        y = top_y + i * line_h
+        draw.text((x, y), line, font=font, fill=fill)
+
+        if norm_key and highlight_color and highlight_progress > 0:
+            cursor_x = x
+            words = line.split(" ")
+            for w_idx, word in enumerate(words):
+                clean = word.upper().strip(".,!?")
+                word_w, _ = _text_size(draw, word, font)
+                if clean == norm_key:
+                    underline_y = y + line_actual_h + 12
+                    anim_w = int(word_w * ease_out_cubic(highlight_progress))
+                    if anim_w > 0:
+                        draw.rounded_rectangle(
+                            (cursor_x, underline_y, cursor_x + anim_w, underline_y + 10),
+                            radius=5,
+                            fill=highlight_color,
+                        )
+                if w_idx < len(words) - 1:
+                    space_w, _ = _text_size(draw, " ", font)
+                    cursor_x += word_w + space_w
+
+
+def draw_subtitle_block(
+    draw: ImageDraw.ImageDraw,
+    fala: str,
+    progress: float,
+    color: str,
+    y_bottom: int = SAFE_Y_MAX - 24,
+) -> None:
+    """Exibe a fala em blocos de 3 a 5 palavras sincronizados com o progresso."""
+    blocks = split_speech_blocks(fala, min_words=3, max_words=5)
+    if not blocks:
+        return
+    idx = min(int(clamp01(progress) * len(blocks)), len(blocks) - 1)
+    block = blocks[idx]
+    font, lines, line_h, total_h = fit_text_block(
+        draw,
+        block,
+        max_width=SAFE_WIDTH - 24,
+        max_height=220,
+        preferred_size=50,
+        min_size=38,
+        line_spacing=1.22,
+    )
+    top_y = max(SAFE_Y_MIN, y_bottom - total_h)
+    draw_centered_lines(draw, lines, font, SAFE_CENTER_X, top_y, line_h, color)
+
+
+# ---------------------------------------------------------------------------
+# Renderizadores por tema (SEM barra de progresso no topo)
+# ---------------------------------------------------------------------------
+def render_gancho_mito(
+    cena: dict[str, Any],
+    t: float,
+    duration: float,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Fundo #0D1117, texto #F4F6F8, X vermelho (#FF4D4F) com leve micro-shake."""
+    progress = clamp01(t / max(duration, 0.01))
+    x_anim = clamp01((t - 0.55) / 0.45)
+
+    # Micro-shake enquanto o X corta o mito
+    shake_x = 0
+    shake_y = 0
+    if 0.55 <= t <= 1.25:
+        decay = 1.0 - (t - 0.55) / 0.70
+        shake_x = int(math.sin(t * 72.0) * 14.0 * decay)
+        shake_y = int(math.cos(t * 60.0) * 8.0 * decay)
+
+    img = Image.new("RGB", (width, height), hex_to_rgb(COLOR_DARK_BG))
     draw = ImageDraw.Draw(img)
 
-    # Textura de papel + lombada
-    aplicar_textura_papel(draw, escuro)
-
-    margem_x = MARGEM_X
-    x_dir = margem_x + MAX_LARGURA_TEXTO  # 884px
-    y_topo = 96
-
-    # 1. Cabeçalho clássico de jornal (Masthead) limitado a x: 64px–884px
-    fonte_meta = carregar_fonte(22, negrito=True, serifada=False)
-    draw.text((margem_x, y_topo), "BRASIL  •  23 DE DEZEMBRO DE 2026", font=fonte_meta, fill=cor_sub)
-    pag_txt = f"PÁG. {indice + 1:02d}/{total:02d}"
-    draw.text((x_dir - largura_texto(draw, pag_txt, fonte_meta), y_topo), pag_txt, font=fonte_meta, fill=cor_sub)
-
-    y_topo += 42
-    draw.rectangle([margem_x, y_topo, x_dir, y_topo + 4], fill=cor_tinta)
-    y_topo += 18
-
-    titulo_jornal = "GUIA REFORMA 2027"
-    fonte_jornal, _, _ = ajustar_texto_largura(
-        draw, titulo_jornal, MAX_LARGURA_TEXTO, 56, tamanho_min=36, negrito=True, serifada=True, max_linhas=1
+    texto = str(cena.get("texto", "")).upper()
+    font, lines, line_h, total_h = fit_text_block(
+        draw,
+        texto,
+        max_width=SAFE_WIDTH - 32,
+        max_height=560,
+        preferred_size=96,
+        min_size=72,
     )
-    pos_x_j = margem_x + (MAX_LARGURA_TEXTO - largura_texto(draw, titulo_jornal, fonte_jornal)) // 2
-    draw.text((pos_x_j, y_topo), titulo_jornal, font=fonte_jornal, fill=cor_tinta)
 
-    y_topo += 84
-    draw.rectangle([margem_x, y_topo, x_dir, y_topo + 2], fill=cor_tinta)
-    draw.rectangle([margem_x, y_topo + 8, x_dir, y_topo + 12], fill=cor_destaque)
-
-    # 2. Selo do caderno
-    y_atual = y_topo + 76
-    caderno_txt = slide.get("caderno", "ECONOMIA").upper()
-    fonte_caderno, _, _ = ajustar_texto_largura(
-        draw, caderno_txt, MAX_LARGURA_TEXTO - 40, 26, tamanho_min=18, negrito=True, serifada=False, max_linhas=1
+    block_top = SAFE_CENTER_Y - 120 - total_h // 2 + shake_y
+    draw_centered_lines(
+        draw,
+        lines,
+        font,
+        SAFE_CENTER_X + shake_x,
+        block_top,
+        line_h,
+        COLOR_LIGHT,
     )
-    bbox_cad = draw.textbbox((0, 0), caderno_txt, font=fonte_caderno)
-    cw, ch = bbox_cad[2] - bbox_cad[0], bbox_cad[3] - bbox_cad[1]
-    draw.rectangle([margem_x, y_atual, min(x_dir, margem_x + cw + 40), y_atual + ch + 26], fill=cor_destaque)
-    draw.text((margem_x + 20, y_atual + 11), caderno_txt, font=fonte_caderno, fill="#FFFFFF")
 
-    y_atual += ch + 68
+    # X vermelho diagonal cortando o bloco de texto
+    if x_anim > 0:
+        x_left = SAFE_X_MIN + 24 + shake_x
+        x_right = SAFE_X_MAX - 24 + shake_x
+        y_top = max(SAFE_Y_MIN + 60, block_top - 36)
+        y_bottom = min(SAFE_Y_MAX - 260, block_top + total_h + 36)
+        stroke = 24
 
-    # 3. Manchete principal com quebra automática / auto-shrink (máx. 820px)
-    fonte_manchete, linhas_manchete, tam_m = ajustar_texto_largura(
-        draw, slide["manchete"], MAX_LARGURA_TEXTO, 72, tamanho_min=40, negrito=True, serifada=True, max_linhas=3
-    )
-    entrelinha_m = int(tam_m * 1.24)
-    for linha in linhas_manchete:
-        draw.text((margem_x, y_atual), linha, font=fonte_manchete, fill=cor_tinta)
-        y_atual += entrelinha_m
-
-    # Linha editorial curta
-    y_atual += 24
-    draw.rectangle([margem_x, y_atual, margem_x + 150, y_atual + 6], fill=cor_tinta)
-    y_atual += 42
-
-    # 4. Linha-fina (subtítulo) com auto-wrap / auto-shrink
-    if slide.get("linha_fina"):
-        fonte_sub, linhas_sub, tam_s = ajustar_texto_largura(
-            draw, slide["linha_fina"], MAX_LARGURA_TEXTO, 38, tamanho_min=24, negrito=False, serifada=False, max_linhas=4
-        )
-        entrelinha_s = int(tam_s * 1.42)
-        for linha in linhas_sub:
-            draw.text((margem_x, y_atual), linha, font=fonte_sub, fill=cor_sub)
-            y_atual += entrelinha_s
-
-    # 5a. Card único empilhado para CBS, IBS e IS (0:05–0:14)
-    if slide.get("itens_unificados"):
-        itens = slide["itens_unificados"]
-        box_y = max(y_atual + 36, 780)
-        pad_x = 42
-        inner_w = MAX_LARGURA_TEXTO - pad_x * 2 - 18
-        altura_item = 152
-        box_h = 60 + len(itens) * altura_item
-        draw.rectangle(
-            [margem_x, box_y, x_dir, box_y + box_h],
-            fill=cor_card,
-            outline=cor_tinta,
-            width=3,
-        )
-        draw.rectangle([margem_x, box_y, margem_x + 18, box_y + box_h], fill=cor_destaque)
-
-        item_y = box_y + 38
-        for idx_item, (sigla, desc) in enumerate(itens):
-            fonte_sigla, _, _ = ajustar_texto_largura(
-                draw, sigla, inner_w, 44, tamanho_min=28, negrito=True, serifada=True, max_linhas=1
+        p1 = clamp01(x_anim * 2.0)
+        p2 = clamp01((x_anim - 0.35) / 0.65)
+        if p1 > 0:
+            draw.line(
+                (x_left, y_top, int(x_left + (x_right - x_left) * p1), int(y_top + (y_bottom - y_top) * p1)),
+                fill=COLOR_RED_X,
+                width=stroke,
             )
-            draw.text((margem_x + 18 + pad_x, item_y), sigla, font=fonte_sigla, fill=cor_destaque)
-            fonte_desc, linhas_d, tam_d = ajustar_texto_largura(
-                draw, desc, inner_w, 28, tamanho_min=20, negrito=False, serifada=False, max_linhas=2
+        if p2 > 0:
+            draw.line(
+                (x_right, y_top, int(x_right - (x_right - x_left) * p2), int(y_top + (y_bottom - y_top) * p2)),
+                fill=COLOR_RED_X,
+                width=stroke,
             )
-            dy = item_y + 52
-            for ln in linhas_d:
-                draw.text((margem_x + 18 + pad_x, dy), ln, font=fonte_desc, fill=cor_tinta)
-                dy += int(tam_d * 1.3)
-            if idx_item < len(itens) - 1:
-                sep_y = item_y + altura_item - 22
-                draw.rectangle([margem_x + 18 + pad_x, sep_y, x_dir - pad_x, sep_y + 2], fill=cor_linha)
-            item_y += altura_item
 
-    # 5b. Mockup de celular no CTA (25–28s) com padding horizontal interno maior e fonte menor no selo
-    elif slide.get("mockup_cta"):
-        phone_w = 560
-        phone_h = 620
-        phone_x = margem_x + (MAX_LARGURA_TEXTO - phone_w) // 2
-        phone_y = max(y_atual + 20, 740)
-        draw.rounded_rectangle(
-            [phone_x, phone_y, phone_x + phone_w, phone_y + phone_h],
-            radius=44,
-            fill="#0D1117",
-            outline="#4B5563",
-            width=6,
-        )
-        pad_interno = 48
-        tela_x1 = phone_x + pad_interno
-        tela_x2 = phone_x + phone_w - pad_interno
-        tela_w = tela_x2 - tela_x1
+    draw_subtitle_block(draw, str(cena.get("fala", "")), progress, COLOR_LIGHT)
+    return img
 
-        # Notch
-        draw.rounded_rectangle(
-            [phone_x + phone_w // 2 - 64, phone_y + 22, phone_x + phone_w // 2 + 64, phone_y + 38],
-            radius=8,
-            fill="#374151",
-        )
 
-        # Selo "SIMULADOR RÁPIDO • 1 MIN" com fonte reduzida e auto-shrink para não encostar nas bordas
-        label_txt = slide.get("mockup_label", "SIMULADOR RÁPIDO • 1 MIN").upper()
-        fonte_lbl_m, _, _ = ajustar_texto_largura(
-            draw, label_txt, tela_w - 36, 18, tamanho_min=13, negrito=True, serifada=False, max_linhas=1
-        )
-        lw = largura_texto(draw, label_txt, fonte_lbl_m)
-        pill_y = phone_y + 78
-        draw.rounded_rectangle(
-            [tela_x1, pill_y, tela_x2, pill_y + 46],
-            radius=23,
-            fill="#1D4ED8",
-        )
-        draw.text((tela_x1 + (tela_w - lw) // 2, pill_y + 13), label_txt, font=fonte_lbl_m, fill="#FFFFFF")
+def render_virada_clara(
+    cena: dict[str, Any],
+    t: float,
+    duration: float,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Inversão total: fundo #F4F6F8, texto #0D1117 gigante em punch-in (sem cor extra)."""
+    progress = clamp01(t / max(duration, 0.01))
+    punch = ease_out_back(min(t / 0.35, 1.0))
+    scale = 0.80 + 0.20 * punch
 
-        # Título dentro do celular
-        titulo_m = slide.get("mockup_titulo", "Diagnóstico Gratuito 2027")
-        fonte_tm, linhas_tm, tam_tm = ajustar_texto_largura(
-            draw, titulo_m, tela_w, 34, tamanho_min=22, negrito=True, serifada=False, max_linhas=2
-        )
-        ty = pill_y + 78
-        for ln in linhas_tm:
-            draw.text((tela_x1, ty), ln, font=fonte_tm, fill="#F4F6F8")
-            ty += int(tam_tm * 1.25)
+    img = Image.new("RGB", (width, height), hex_to_rgb(COLOR_LIGHT))
+    draw = ImageDraw.Draw(img)
 
-        # Itens rápidos
-        ty += 24
-        for item_m in slide.get("mockup_itens", []):
-            draw.rounded_rectangle([tela_x1, ty, tela_x2, ty + 62], radius=14, fill="#1F2937", outline="#374151", width=2)
-            fonte_im, _, _ = ajustar_texto_largura(
-                draw, f"✓  {item_m}", tela_w - 36, 23, tamanho_min=16, negrito=False, serifada=False, max_linhas=1
-            )
-            draw.text((tela_x1 + 18, ty + 18), f"✓  {item_m}", font=fonte_im, fill="#E5E7EB")
-            ty += 80
-
-        # Botão do mockup
-        btn_txt = slide.get("mockup_btn", "Começar agora →")
-        btn_y = phone_y + phone_h - 104
-        draw.rounded_rectangle([tela_x1, btn_y, tela_x2, btn_y + 66], radius=16, fill="#2563EB")
-        fonte_bm, _, _ = ajustar_texto_largura(
-            draw, btn_txt, tela_w - 28, 24, tamanho_min=16, negrito=True, serifada=False, max_linhas=1
-        )
-        bw = largura_texto(draw, btn_txt, fonte_bm)
-        draw.text((tela_x1 + (tela_w - bw) // 2, btn_y + 19), btn_txt, font=fonte_bm, fill="#FFFFFF")
-
-    # 5c. Box padrão de recorte / dado em destaque
-    elif slide.get("destaque_valor"):
-        box_y = max(y_atual + 72, 1080)
-        box_h = 220
-        draw.rectangle(
-            [margem_x, box_y, x_dir, box_y + box_h],
-            fill=cor_card,
-            outline=cor_tinta,
-            width=3,
-        )
-        draw.rectangle([margem_x, box_y, margem_x + 18, box_y + box_h], fill=cor_destaque)
-
-        inner_w = MAX_LARGURA_TEXTO - 18 - 88
-        lbl_txt = slide.get("destaque_label", "DESTAQUE").upper()
-        fonte_lbl, _, _ = ajustar_texto_largura(
-            draw, lbl_txt, inner_w, 24, tamanho_min=16, negrito=True, serifada=False, max_linhas=1
-        )
-        fonte_val, linhas_val, tam_v = ajustar_texto_largura(
-            draw, slide["destaque_valor"], inner_w, 60, tamanho_min=30, negrito=True, serifada=True, max_linhas=2
-        )
-        draw.text((margem_x + 52, box_y + 42), lbl_txt, font=fonte_lbl, fill=cor_sub)
-        vy = box_y + 96
-        for ln in linhas_val:
-            draw.text((margem_x + 52, vy), ln, font=fonte_val, fill=cor_tinta)
-            vy += int(tam_v * 1.18)
-
-    # 6. Legenda inferior complementar (não repete o título do card superior)
-    if slide.get("legenda"):
-        leg_y = 1410
-        fonte_leg, linhas_leg, tam_l = ajustar_texto_largura(
-            draw, slide["legenda"], MAX_LARGURA_TEXTO - 56, 30, tamanho_min=20, negrito=True, serifada=False, max_linhas=2
-        )
-        cor_leg_bg = "#111827" if not escuro else "#0D1117"
-        leg_h = 34 + len(linhas_leg) * int(tam_l * 1.32)
-        draw.rounded_rectangle([margem_x, leg_y, x_dir, leg_y + leg_h], radius=16, fill=cor_leg_bg)
-        ly = leg_y + 18
-        for ln in linhas_leg:
-            lw = largura_texto(draw, ln, fonte_leg)
-            draw.text((margem_x + (MAX_LARGURA_TEXTO - lw) // 2, ly), ln, font=fonte_leg, fill="#F4F6F8")
-            ly += int(tam_l * 1.32)
-
-    # 7. Rodapé de jornal limitado a x: 64px–884px
-    y_rodape = 1580
-    draw.rectangle([margem_x, y_rodape, x_dir, y_rodape + 2], fill=cor_linha)
-    dica_txt = "Vire a página →" if indice < total - 1 else "Leia no link da bio"
-    rodape_txt = slide.get("rodape", "Guia Reforma 2027")
-    fonte_rodape = carregar_fonte(24, negrito=True, serifada=False)
-    dica_w = largura_texto(draw, dica_txt, fonte_rodape)
-    rodape_max_w = MAX_LARGURA_TEXTO - dica_w - 28
-    fonte_rodape_esq, _, _ = ajustar_texto_largura(
-        draw, rodape_txt, rodape_max_w, 24, tamanho_min=16, negrito=True, serifada=False, max_linhas=1
+    texto = str(cena.get("texto", "")).upper()
+    target_size = max(MIN_FONT_SIZE, min(MAX_FONT_SIZE, int(104 * scale)))
+    font, lines, line_h, total_h = fit_text_block(
+        draw,
+        texto,
+        max_width=SAFE_WIDTH - 24,
+        max_height=620,
+        preferred_size=target_size,
+        min_size=MIN_FONT_SIZE,
     )
-    draw.text((margem_x, y_rodape + 24), rodape_txt, font=fonte_rodape_esq, fill=cor_destaque)
-    draw.text((x_dir - dica_w, y_rodape + 24), dica_txt, font=fonte_rodape, fill=cor_sub)
 
-    img.save(saida_png, "PNG")
+    block_top = SAFE_CENTER_Y - 120 - total_h // 2
+    draw_centered_lines(draw, lines, font, SAFE_CENTER_X, block_top, line_h, COLOR_DARK_BG)
+    draw_subtitle_block(draw, str(cena.get("fala", "")), progress, COLOR_DARK_BG)
+    return img
 
 
-def gerar_voz_edge_tts(
-    slides: list[dict],
-    saida_mp3: str = "narracao_edge_tts.mp3",
-    voz: str = "pt-BR-AntonioNeural",
-    taxa: str = "+15%",
-) -> str | None:
-    """Gera áudio de teste gratuito via edge-tts (pt-BR, ~1.15x) sem exigir ElevenLabs."""
+def render_prova_documento(
+    cena: dict[str, Any],
+    t: float,
+    duration: float,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Card #161B22 com borda #30363D e marca-texto animado #F5B700 cruzando toda a data."""
+    progress = clamp01(t / max(duration, 0.01))
+    marker_progress = ease_out_cubic(clamp01((t - 0.35) / 0.90))
+
+    img = Image.new("RGB", (width, height), hex_to_rgb(COLOR_DARK_BG))
+    draw = ImageDraw.Draw(img)
+
+    card_left = SAFE_X_MIN + 8
+    card_right = SAFE_X_MAX - 8
+    card_top = SAFE_CENTER_Y - 300
+    card_bottom = SAFE_CENTER_Y + 120
+    draw.rounded_rectangle(
+        (card_left, card_top, card_right, card_bottom),
+        radius=28,
+        fill=COLOR_CARD_BG,
+        outline=COLOR_CARD_BORDER,
+        width=4,
+    )
+
+    selo = str(cena.get("selo", "")).upper()
+    destaque = str(cena.get("destaque", "")).upper()
+
+    inner_w = (card_right - card_left) - 64
+    selo_font, selo_lines, selo_lh, selo_h = fit_text_block(
+        draw,
+        selo,
+        max_width=inner_w,
+        max_height=180,
+        preferred_size=48,
+        min_size=36,
+        line_spacing=1.22,
+    )
+    draw_centered_lines(draw, selo_lines, selo_font, SAFE_CENTER_X, card_top + 56, selo_lh, COLOR_LIGHT)
+
+    dest_font, dest_lines, dest_lh, dest_h = fit_text_block(
+        draw,
+        destaque,
+        max_width=inner_w,
+        max_height=160,
+        preferred_size=104,
+        min_size=72,
+    )
+    dest_top = card_top + max(180, 56 + selo_h + 44)
+
+    # Marca-texto #F5B700 cruzando toda a largura da data da esquerda para a direita
+    for i, line in enumerate(dest_lines):
+        line_w, line_actual_h = _text_size(draw, line, dest_font)
+        x = SAFE_CENTER_X - line_w // 2
+        y = dest_top + i * dest_lh
+        pad_x = 18
+        pad_y = 12
+        full_w = line_w + pad_x * 2
+        anim_w = int(full_w * marker_progress)
+        if anim_w > 0:
+            draw.rounded_rectangle(
+                (x - pad_x, y - pad_y, x - pad_x + anim_w, y + line_actual_h + pad_y),
+                radius=12,
+                fill=COLOR_YELLOW,
+            )
+        # Texto contrastado sobre o trecho marcado
+        text_color = COLOR_DARK_BG if marker_progress > 0.45 else COLOR_LIGHT
+        draw.text((x, y), line, font=dest_font, fill=text_color)
+
+    draw_subtitle_block(draw, str(cena.get("fala", "")), progress, COLOR_LIGHT)
+    return img
+
+
+def render_pratica(
+    cena: dict[str, Any],
+    t: float,
+    duration: float,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Fundo #0D1117, texto #F4F6F8 e sublinhado/selo fino #F5B700 só na palavra-chave."""
+    progress = clamp01(t / max(duration, 0.01))
+    underline_progress = clamp01((t - 0.30) / 0.65)
+
+    img = Image.new("RGB", (width, height), hex_to_rgb(COLOR_DARK_BG))
+    draw = ImageDraw.Draw(img)
+
+    texto = str(cena.get("texto", "")).upper()
+    palavra_chave = str(cena.get("palavra_chave") or (texto.split()[-1] if texto.split() else ""))
+
+    font, lines, line_h, total_h = fit_text_block(
+        draw,
+        texto,
+        max_width=SAFE_WIDTH - 28,
+        max_height=560,
+        preferred_size=96,
+        min_size=72,
+    )
+
+    block_top = SAFE_CENTER_Y - 120 - total_h // 2
+    draw_centered_lines(
+        draw,
+        lines,
+        font,
+        SAFE_CENTER_X,
+        block_top,
+        line_h,
+        COLOR_LIGHT,
+        highlight_word=palavra_chave,
+        highlight_color=COLOR_YELLOW,
+        highlight_progress=underline_progress,
+    )
+
+    draw_subtitle_block(draw, str(cena.get("fala", "")), progress, COLOR_LIGHT)
+    return img
+
+
+def render_cta_final(
+    cena: dict[str, Any],
+    t: float,
+    duration: float,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Card #161B22, texto #F4F6F8 e botão/seta em #00D084 (único uso do verde)."""
+    progress = clamp01(t / max(duration, 0.01))
+    pulse = 1.0 + 0.03 * math.sin(t * 5.0)
+
+    img = Image.new("RGB", (width, height), hex_to_rgb(COLOR_DARK_BG))
+    draw = ImageDraw.Draw(img)
+
+    card_left = SAFE_X_MIN + 12
+    card_right = SAFE_X_MAX - 12
+    card_top = SAFE_CENTER_Y - 310
+    card_bottom = SAFE_CENTER_Y + 130
+    draw.rounded_rectangle(
+        (card_left, card_top, card_right, card_bottom),
+        radius=32,
+        fill=COLOR_CARD_BG,
+        outline=COLOR_CARD_BORDER,
+        width=4,
+    )
+
+    texto = str(cena.get("texto", "")).upper()
+    subtexto = str(cena.get("subtexto", "LINK NA BIO")).upper()
+    inner_w = (card_right - card_left) - 64
+
+    font, lines, line_h, total_h = fit_text_block(
+        draw,
+        texto,
+        max_width=inner_w,
+        max_height=220,
+        preferred_size=88,
+        min_size=72,
+    )
+    draw_centered_lines(draw, lines, font, SAFE_CENTER_X, card_top + 68, line_h, COLOR_LIGHT)
+
+    # Botão verde exclusivo do CTA final
+    btn_w = min(int(inner_w * 0.88 * pulse), inner_w)
+    btn_h = 112
+    btn_left = SAFE_CENTER_X - btn_w // 2
+    btn_right = SAFE_CENTER_X + btn_w // 2
+    btn_top = card_bottom - btn_h - 60
+    btn_bottom = btn_top + btn_h
+    draw.rounded_rectangle(
+        (btn_left, btn_top, btn_right, btn_bottom),
+        radius=24,
+        fill=COLOR_GREEN,
+    )
+
+    btn_label = f"{subtexto}  ↓"
+    btn_font, btn_lines, btn_lh, btn_total_h = fit_text_block(
+        draw,
+        btn_label,
+        max_width=btn_w - 40,
+        max_height=btn_h - 20,
+        preferred_size=52,
+        min_size=38,
+    )
+    btn_text_y = btn_top + (btn_h - btn_total_h) // 2
+    draw_centered_lines(draw, btn_lines, btn_font, SAFE_CENTER_X, btn_text_y, btn_lh, COLOR_DARK_BG)
+
+    draw_subtitle_block(draw, str(cena.get("fala", "")), progress, COLOR_LIGHT)
+    return img
+
+
+THEME_RENDERERS = {
+    "gancho_mito": render_gancho_mito,
+    "virada_clara": render_virada_clara,
+    "prova_documento": render_prova_documento,
+    "pratica": render_pratica,
+    "cta_final": render_cta_final,
+}
+
+
+# ---------------------------------------------------------------------------
+# Áudio (edge-tts opcional via USAR_EDGE_TTS=1) e pipeline FFmpeg
+# ---------------------------------------------------------------------------
+async def _sintetizar_edge_tts(text: str, output_mp3: Path, voice: str, rate: str) -> None:
+    import edge_tts
+
+    communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
+    await communicate.save(str(output_mp3))
+
+
+def gerar_audio_cena(
+    fala: str,
+    output_mp3: Path,
+    voice: str = DEFAULT_VOICE,
+    rate: str = DEFAULT_RATE,
+) -> bool:
+    """Gera áudio com edge-tts quando USAR_EDGE_TTS=1."""
+    if os.environ.get("USAR_EDGE_TTS") != "1":
+        return False
+    asyncio.run(_sintetizar_edge_tts(fala, output_mp3, voice=voice, rate=rate))
+    return output_mp3.exists() and output_mp3.stat().st_size > 0
+
+
+def obter_duracao_audio(audio_path: Path, fallback: float) -> float:
+    """Consulta duração via ffprobe quando houver áudio gerado."""
+    if not audio_path.exists():
+        return fallback
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        str(audio_path),
+    ]
     try:
-        import asyncio
-        import edge_tts
-    except ImportError:
-        print("edge-tts não instalado (opcional). Instale com: pip install edge-tts")
-        return None
-
-    partes = []
-    for slide in slides:
-        texto = slide.get("narracao") or slide.get("legenda") or slide.get("manchete", "")
-        if texto:
-            partes.append(texto.strip())
-    roteiro_falado = " ".join(partes).strip()
-    if not roteiro_falado:
-        return None
-
-    async def _salvar():
-        comunicador = edge_tts.Communicate(roteiro_falado, voice=voz, rate=taxa)
-        await comunicador.save(saida_mp3)
-
-    asyncio.run(_salvar())
-    return saida_mp3 if os.path.exists(saida_mp3) else None
+        res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        return max(float(res.stdout.strip()), 1.0)
+    except Exception:
+        return fallback
 
 
-def montar_video(roteiro_path: str = "roteiro.json", audio_path: str | None = None, saida_mp4: str = "short_reforma_2027.mp4"):
-    if os.path.exists(roteiro_path):
-        with open(roteiro_path, "r", encoding="utf-8") as f:
-            slides = json.load(f)
-    else:
-        slides = ROTEIRO_PADRAO
+def carregar_roteiro(roteiro_path: Path) -> dict[str, Any]:
+    with roteiro_path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    if "cenas" not in data or not isinstance(data["cenas"], list):
+        raise ValueError("roteiro.json inválido: campo 'cenas' ausente ou não é lista.")
+    return data
 
-    if not audio_path and os.getenv("USAR_EDGE_TTS", "").lower() in {"1", "true", "sim", "yes"}:
-        audio_path = gerar_voz_edge_tts(
-            slides,
-            voz=os.getenv("EDGE_TTS_VOZ", "pt-BR-AntonioNeural"),
-            taxa=os.getenv("EDGE_TTS_RATE", "+15%"),
+
+def montar_video(roteiro_path: Path, output_path: Path) -> None:
+    roteiro = carregar_roteiro(roteiro_path)
+    width = int(roteiro.get("largura", DEFAULT_WIDTH))
+    height = int(roteiro.get("altura", DEFAULT_HEIGHT))
+    fps = int(roteiro.get("fps", DEFAULT_FPS))
+    voice = str(roteiro.get("voz", DEFAULT_VOICE))
+    rate = str(roteiro.get("velocidade", DEFAULT_RATE))
+    cenas: list[dict[str, Any]] = roteiro["cenas"]
+
+    with tempfile.TemporaryDirectory(prefix="short_cinetico_") as tmp:
+        tmp_dir = Path(tmp)
+        audio_paths: list[Path] = []
+        durations: list[float] = []
+
+        for idx, cena in enumerate(cenas, start=1):
+            fala = str(cena.get("fala", ""))
+            fallback_dur = float(cena.get("duracao_padrao", 5.0))
+            mp3 = tmp_dir / f"cena_{idx:02d}.mp3"
+            has_audio = gerar_audio_cena(fala, mp3, voice=voice, rate=rate)
+            if has_audio:
+                audio_paths.append(mp3)
+                durations.append(obter_duracao_audio(mp3, fallback_dur))
+            else:
+                durations.append(fallback_dur)
+
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "rawvideo",
+            "-vcodec",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-s",
+            f"{width}x{height}",
+            "-r",
+            str(fps),
+            "-i",
+            "-",
+        ]
+
+        concat_file: Path | None = None
+        if len(audio_paths) == len(cenas) and audio_paths:
+            concat_file = tmp_dir / "audios.txt"
+            concat_file.write_text(
+                "\n".join(f"file '{p.as_posix()}'" for p in audio_paths) + "\n",
+                encoding="utf-8",
+            )
+            cmd.extend(["-f", "concat", "-safe", "0", "-i", str(concat_file), "-shortest"])
+
+        cmd.extend(
+            [
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-preset",
+                "medium",
+                "-crf",
+                "20",
+                str(output_path),
+            ]
         )
 
-    pasta_tmp = Path("tmp_short")
-    pasta_tmp.mkdir(exist_ok=True)
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        assert proc.stdin is not None
+        try:
+            for cena, duration in zip(cenas, durations):
+                tema = str(cena.get("tema", "pratica"))
+                renderer = THEME_RENDERERS.get(tema)
+                if renderer is None:
+                    raise ValueError(f"Tema desconhecido no roteiro.json: {tema!r}")
+                total_frames = max(1, int(round(duration * fps)))
+                for frame_idx in range(total_frames):
+                    t = frame_idx / fps
+                    frame = renderer(cena, t, duration, width, height)
+                    proc.stdin.write(frame.tobytes())
+        finally:
+            proc.stdin.close()
+        ret = proc.wait()
+        if ret != 0:
+            raise RuntimeError(f"ffmpeg retornou código de erro {ret}")
 
-    inputs = []
-    duracoes = []
 
-    for i, slide in enumerate(slides):
-        png = pasta_tmp / f"slide_{i:02d}.png"
-        desenhar_slide(slide, i, len(slides), png)
-        dur = float(slide.get("duracao", 3.8))
-        duracoes.append(dur)
-        inputs += ["-loop", "1", "-t", f"{dur:.2f}", "-i", str(png)]
-
-    # Constrói cadeia xfade (efeito de virar página para a esquerda)
-    filtros = []
-    for i in range(len(slides)):
-        filtros.append(f"[{i}:v]fps={FPS},format=yuv420p,setpts=PTS-STARTPTS[v{i}]")
-
-    offset = 0.0
-    atual = "v0"
-    for i in range(1, len(slides)):
-        offset += duracoes[i - 1] - TRANSICAO_DUR
-        proximo = f"v{i}"
-        saida_xf = f"xf{i}"
-        filtros.append(
-            f"[{atual}][{proximo}]xfade=transition=slideleft:duration={TRANSICAO_DUR}:offset={offset:.2f}[{saida_xf}]"
-        )
-        atual = saida_xf
-
-    filter_complex = ";".join(filtros)
-
-    cmd = ["ffmpeg", "-y"] + inputs
-    if audio_path and os.path.exists(audio_path):
-        cmd += ["-i", audio_path]
-
-    cmd += [
-        "-filter_complex", filter_complex,
-        "-map", f"[{atual}]",
-    ]
-
-    if audio_path and os.path.exists(audio_path):
-        cmd += ["-map", f"{len(slides)}:a", "-shortest"]
-
-    cmd += [
-        "-c:v", "libx264",
-        "-pix_fmt", "yuv420p",
-        "-preset", "fast",
-        "-crf", "22",
-        "-movflags", "+faststart",
-        saida_mp4,
-    ]
-
-    subprocess.run(cmd, check=True)
-    print(f"Vídeo v3.1 (Jornal Folheado) gerado com sucesso: {saida_mp4}")
+def main(argv: list[str] | None = None) -> int:
+    args = argv if argv is not None else sys.argv[1:]
+    repo_root = Path(__file__).resolve().parent.parent
+    roteiro_path = Path(args[0]) if len(args) >= 1 else Path(os.environ.get("ROTEIRO_PATH", repo_root / "roteiro.json"))
+    output_path = Path(args[1]) if len(args) >= 2 else Path(os.environ.get("OUTPUT_PATH", repo_root / "short_final.mp4"))
+    montar_video(roteiro_path, output_path)
+    return 0
 
 
 if __name__ == "__main__":
-    audio = "narracao.mp3" if os.path.exists("narracao.mp3") else None
-    montar_video(audio_path=audio)
+    raise SystemExit(main())

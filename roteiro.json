@@ -1,0 +1,48 @@
+{
+  "titulo": "Aluguel PF - Nota em 1º de Março",
+  "largura": 1080,
+  "altura": 1920,
+  "fps": 30,
+  "voz": "pt-BR-AntonioNeural",
+  "velocidade": "+15%",
+  "cenas": [
+    {
+      "id": 1,
+      "tema": "gancho_mito",
+      "texto": "NOTA DE ALUGUEL EM JANEIRO?",
+      "fala": "Recebe aluguel na pessoa física? Esquece janeiro.",
+      "duracao_padrao": 4.2
+    },
+    {
+      "id": 2,
+      "tema": "virada_clara",
+      "texto": "FOI PRA 1º DE MARÇO",
+      "fala": "A cobrança de CBS, IBS e a nova nota de aluguel passaram para primeiro de março de 2027.",
+      "duracao_padrao": 6.4
+    },
+    {
+      "id": 3,
+      "tema": "prova_documento",
+      "selo": "ATO CONJUNTO RFB/CGIBS Nº 27",
+      "destaque": "01/03/2027",
+      "fala": "É oficial, publicado no Diário Oficial. Mas o adiamento não cancelou a regra.",
+      "duracao_padrao": 5.8
+    },
+    {
+      "id": 4,
+      "tema": "pratica",
+      "texto": "DEPENDE DO SEU CENÁRIO",
+      "palavra_chave": "CENÁRIO",
+      "fala": "Nem todo mundo vai pagar mais ou emitir nota igual. Tudo depende do seu enquadramento.",
+      "duracao_padrao": 5.6
+    },
+    {
+      "id": 5,
+      "tema": "cta_final",
+      "texto": "TESTE GRÁTIS • 1 MIN",
+      "subtexto": "LINK NA BIO",
+      "fala": "Quer ver em um minuto se o seu caso precisa de ajuste? Toca no link da bio e faz o teste gratuito.",
+      "duracao_padrao": 6.0
+    }
+  ]
+}
