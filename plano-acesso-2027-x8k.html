@@ -679,6 +679,110 @@
         font-size: 1.6rem;
       }
     }
+
+    /* Modal próprio de confirmação de categoria */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(13, 17, 23, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      animation: modalFade 0.16s ease-out;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: #161B22;
+      border: 1px solid #30363D;
+      border-radius: var(--radius);
+      padding: 22px 20px 20px;
+      color: #F4F6F8;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+      animation: modalPop 0.18s ease-out;
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #F4F6F8;
+      line-height: 1.3;
+    }
+
+    .modal-text {
+      margin: 0 0 20px;
+      font-size: 0.9rem;
+      color: #C9D1D9;
+      line-height: 1.48;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-modal {
+      appearance: none;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-modal:active {
+      transform: scale(0.98);
+    }
+
+    .btn-modal--cancel {
+      background: transparent;
+      border: 1px solid #30363D;
+      color: #C9D1D9;
+    }
+
+    .btn-modal--cancel:hover {
+      background: #1C222B;
+      border-color: #484F58;
+      color: #F4F6F8;
+    }
+
+    .btn-modal--confirm {
+      background: #2563EB;
+      border: 1px solid #2563EB;
+      color: #FFFFFF;
+    }
+
+    .btn-modal--confirm:hover {
+      background: #1D4ED8;
+      border-color: #1D4ED8;
+    }
+
+    @keyframes modalFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
   </style>
 </head>
 <body>
@@ -839,6 +943,18 @@
         </p>
         <p class="footer-verify">Monitorado semanalmente • Última verificação: 23/12/2026</p>
       </footer>
+    </div>
+  </div>
+
+  <!-- Modal próprio de confirmação -->
+  <div id="confirmModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" aria-describedby="confirmModalText">
+    <div class="modal-card">
+      <h2 id="confirmModalTitle" class="modal-title">Confirmar categoria?</h2>
+      <p id="confirmModalText" class="modal-text"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal btn-modal--cancel" id="btnModalCancel">Cancelar</button>
+        <button type="button" class="btn-modal btn-modal--confirm" id="btnModalConfirm">Confirmar</button>
+      </div>
     </div>
   </div>
 
@@ -1071,10 +1187,15 @@
         btnCopyLabel: document.getElementById("btnCopyLabel"),
         copyHint: document.getElementById("copyHint"),
         timelineGrid: document.getElementById("timelineGrid"),
-        mistakesList: document.getElementById("mistakesList")
+        mistakesList: document.getElementById("mistakesList"),
+        confirmModal: document.getElementById("confirmModal"),
+        confirmModalText: document.getElementById("confirmModalText"),
+        btnModalCancel: document.getElementById("btnModalCancel"),
+        btnModalConfirm: document.getElementById("btnModalConfirm")
       };
 
       let activeProfileId = null;
+      let pendingProfileId = null;
       let copyResetTimer = null;
 
       function safeStorageGet(key) {
@@ -1364,20 +1485,51 @@
         }
       }
 
+      function openConfirmModal(profileId) {
+        const profile = PROFILES[profileId];
+        if (!profile) return;
+        pendingProfileId = profile.id;
+        el.confirmModalText.textContent =
+          "Deseja acessar o painel de " +
+          profile.label +
+          "? Seu acesso ficará fixo neste perfil neste navegador.";
+        el.confirmModal.classList.remove("is-hidden");
+        if (el.btnModalConfirm && typeof el.btnModalConfirm.focus === "function") {
+          el.btnModalConfirm.focus();
+        }
+      }
+
+      function closeConfirmModal() {
+        pendingProfileId = null;
+        el.confirmModal.classList.add("is-hidden");
+      }
+
       el.onboardCards.forEach(function (card) {
         card.addEventListener("click", function () {
-          const target = card.dataset.selectProfile;
-          const profile = PROFILES[target];
-          if (!profile) return;
-          const confirmed = window.confirm(
-            "Deseja acessar o painel de " +
-              profile.label +
-              "? Seu acesso ficará fixo neste perfil."
-          );
-          if (!confirmed) return;
-          renderProfile(target, true);
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          openConfirmModal(card.dataset.selectProfile);
         });
+      });
+
+      el.btnModalCancel.addEventListener("click", closeConfirmModal);
+
+      el.btnModalConfirm.addEventListener("click", function () {
+        const target = pendingProfileId;
+        closeConfirmModal();
+        if (!target || !PROFILES[target]) return;
+        renderProfile(target, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      el.confirmModal.addEventListener("click", function (event) {
+        if (event.target === el.confirmModal) {
+          closeConfirmModal();
+        }
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !el.confirmModal.classList.contains("is-hidden")) {
+          closeConfirmModal();
+        }
       });
 
       el.btnCopyPending.addEventListener("click", handleCopyPending);
