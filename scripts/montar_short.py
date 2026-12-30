@@ -330,11 +330,15 @@ def _apply_punch_in_layer(
     t: float,
     fps: int = DEFAULT_FPS,
     shake_xy: tuple[int, int] = (0, 0),
+    duration: float = 0.0,
 ) -> Image.Image:
-    """Aplica punch-in leve 1.06 -> 1.00 nos primeiros 6 frames na camada central."""
+    """Aplica punch-in leve 1.06 -> 1.00 (6 frames) e micro-zoom contínuo 1.00 -> 1.03."""
     punch_duration = 6.0 / max(fps, 1)
-    p = ease_out_cubic(clamp01(t / punch_duration))
-    scale = 1.06 - 0.06 * p
+    p_in = ease_out_cubic(clamp01(t / punch_duration))
+    punch_scale = 1.06 - 0.06 * p_in
+    zoom_progress = clamp01(t / max(duration, 0.01)) if duration > 0 else 0.0
+    drift_scale = 1.00 + 0.03 * zoom_progress
+    scale = punch_scale * drift_scale
 
     w, h = base_img.size
     if abs(scale - 1.0) > 0.001:
@@ -462,7 +466,7 @@ def render_card_mito(
                 width=stroke,
             )
 
-    _apply_punch_in_layer(base, layer, t, fps=fps, shake_xy=shake_xy)
+    _apply_punch_in_layer(base, layer, t, fps=fps, shake_xy=shake_xy, duration=duration)
     _draw_editorial_caption(base_draw, str(cena.get("fala", "")), progress, is_light=False)
     return base
 
@@ -479,10 +483,10 @@ def render_numero_destaque(
     progress = clamp01(t / max(duration, 0.01))
     base, base_draw, layer, draw = _new_editorial_frame(width, height, is_light=True)
 
-    # Marca d'água gigante e sutil ao fundo ("2027" / "01/03")
+    # Marca d'água gigante e bem sutil ao fundo ("2027" / "01/03")
     wm_main = str(cena.get("marca_dagua", "2027")).upper()
     wm_sub = str(cena.get("marca_dagua_sub", "01/03")).upper()
-    wm_color = blend_hex(COLOR_LIGHT_BG, COLOR_LIGHT_GRID, 0.72)
+    wm_color = blend_hex(COLOR_LIGHT_BG, COLOR_LIGHT_GRID, 0.30)
 
     wm_font = _load_bold_font(310)
     ww, wh = _text_size(base_draw, wm_main, wm_font)
@@ -523,7 +527,7 @@ def render_numero_destaque(
     )
     draw_centered_lines(draw, title_lines, title_font, CENTER_X, rule_y + 52, title_lh, COLOR_TEXT_DARK)
 
-    _apply_punch_in_layer(base, layer, t, fps=fps)
+    _apply_punch_in_layer(base, layer, t, fps=fps, duration=duration)
     _draw_editorial_caption(base_draw, str(cena.get("fala", "")), progress, is_light=True)
     return base
 
@@ -587,27 +591,30 @@ def render_recorte_dou(
         ly = sep_y + 40 + i * 34
         draw.rounded_rectangle((line_left, ly, int(line_left + line_max_w * frac), ly + 14), radius=7, fill=COLOR_DOU_LINE)
 
-    # Data destacada com marca-texto #F5B700 cruzando TODA a largura da esquerda para a direita
+    # Data destacada com marca-texto #F5B700 cobrindo 100% da data com folga lateral (+16px)
     destaque = str(cena.get("destaque", "01/03/2027")).upper()
     dest_font, dest_lines, dest_lh, dest_h = fit_text_block(
         draw,
         destaque,
-        max_width=line_max_w - 24,
+        max_width=line_max_w - 84,
         max_height=160,
         preferred_size=98,
         min_size=64,
     )
     dest_top = sep_y + 188
     for i, line in enumerate(dest_lines):
-        lw, lh = _text_size(draw, line, dest_font)
+        lw, _ = _text_size(draw, line, dest_font)
         x = CENTER_X - lw // 2
         y = dest_top + i * dest_lh
-        pad_x, pad_y = 26, 16
-        full_w = lw + pad_x * 2
-        anim_w = int(full_w * marker_progress)
+        bbox = draw.textbbox((x, y), line, font=dest_font)
+        pad_x, pad_y = 42, 18  # 26px base + 16px folga lateral extra sem cortar o "7"
+        rect_left = max(card_left + 28, bbox[0] - pad_x)
+        rect_right = min(card_right - 28, bbox[2] + pad_x)
+        full_w = rect_right - rect_left
+        anim_w = int(math.ceil(full_w * marker_progress))
         if anim_w > 0:
             draw.rounded_rectangle(
-                (x - pad_x, y - pad_y, x - pad_x + anim_w, y + lh + pad_y),
+                (rect_left, bbox[1] - pad_y, rect_left + anim_w, bbox[3] + pad_y),
                 radius=12,
                 fill=COLOR_GOLD,
             )
@@ -625,7 +632,7 @@ def render_recorte_dou(
                 fill=COLOR_DOU_LINE,
             )
 
-    _apply_punch_in_layer(base, layer, t, fps=fps)
+    _apply_punch_in_layer(base, layer, t, fps=fps, duration=duration)
     _draw_editorial_caption(base_draw, str(cena.get("fala", "")), progress, is_light=False)
     return base
 
@@ -715,7 +722,7 @@ def render_lista_icones(
         for li, line in enumerate(item_lines):
             draw.text((text_left, ty + li * item_lh), line, font=item_font, fill=COLOR_TEXT_LIGHT)
 
-    _apply_punch_in_layer(base, layer, t, fps=fps)
+    _apply_punch_in_layer(base, layer, t, fps=fps, duration=duration)
     _draw_editorial_caption(base_draw, str(cena.get("fala", "")), progress, is_light=False)
     return base
 
@@ -827,7 +834,7 @@ def render_mockup_cta(
     # Barra home discreta do celular
     draw.rounded_rectangle((CENTER_X - 96, py2 - 26, CENTER_X + 96, py2 - 18), radius=4, fill=COLOR_CARD_BORDER)
 
-    _apply_punch_in_layer(base, layer, t, fps=fps)
+    _apply_punch_in_layer(base, layer, t, fps=fps, duration=duration)
     _draw_editorial_caption(base_draw, str(cena.get("fala", "")), progress, is_light=False)
     return base
 
