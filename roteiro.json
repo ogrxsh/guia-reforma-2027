@@ -8,37 +8,60 @@
   "cenas": [
     {
       "id": 1,
-      "tema": "gancho_mito",
-      "texto": "NOTA DE ALUGUEL EM JANEIRO?",
+      "elemento": "card_mito",
+      "selo": "MITO",
+      "titulo": "NOTA DE ALUGUEL EM JANEIRO?",
+      "palavra_alerta": "JANEIRO?",
       "fala": "Recebe aluguel na pessoa física? Esquece janeiro.",
       "duracao_padrao": 4.2
     },
     {
       "id": 2,
-      "tema": "virada_clara",
-      "texto": "FOI PRA 1º DE MARÇO",
+      "elemento": "numero_destaque",
+      "marca_dagua": "2027",
+      "marca_dagua_sub": "01/03",
+      "destaque": "01/03",
+      "titulo": "FOI PRA 1º DE MARÇO",
       "fala": "A cobrança de CBS, IBS e a nova nota de aluguel passaram para primeiro de março de 2027.",
       "duracao_padrao": 6.4
     },
     {
       "id": 3,
-      "tema": "prova_documento",
-      "selo": "ATO CONJUNTO RFB/CGIBS Nº 27",
+      "elemento": "recorte_dou",
+      "cabecalho": "ATO CONJUNTO RFB/CGIBS Nº 27",
+      "subtitulo": "DIÁRIO OFICIAL DA UNIÃO • VIGÊNCIA",
       "destaque": "01/03/2027",
       "fala": "É oficial, publicado no Diário Oficial. Mas o adiamento não cancelou a regra.",
       "duracao_padrao": 5.8
     },
     {
       "id": 4,
-      "tema": "pratica",
-      "texto": "DEPENDE DO SEU CENÁRIO",
-      "palavra_chave": "CENÁRIO",
+      "elemento": "lista_icones",
+      "titulo": "DEPENDE DO SEU CENÁRIO",
+      "itens": [
+        {
+          "texto": "Alíquota varia por contrato",
+          "cor": "#F5B700",
+          "icone": "!"
+        },
+        {
+          "texto": "Emissão de nota muda por perfil",
+          "cor": "#F5B700",
+          "icone": "•"
+        },
+        {
+          "texto": "Atraso gera risco de multa",
+          "cor": "#FF4D4F",
+          "icone": "×"
+        }
+      ],
       "fala": "Nem todo mundo vai pagar mais ou emitir nota igual. Tudo depende do seu enquadramento.",
       "duracao_padrao": 5.6
     },
     {
       "id": 5,
-      "tema": "cta_final",
+      "elemento": "mockup_cta",
+      "selo": "SIMULADOR RÁPIDO",
       "texto": "TESTE GRÁTIS • 1 MIN",
       "subtexto": "LINK NA BIO",
       "fala": "Quer ver em um minuto se o seu caso precisa de ajuste? Toca no link da bio e faz o teste gratuito.",
