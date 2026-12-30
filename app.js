@@ -121,21 +121,19 @@
       .trim();
   }
 
+  const KIWIFY_CHECKOUT_URL = "https://pay.kiwify.com.br/eDuib0B";
+
   function updateCheckoutLink() {
     if (!el.checkoutCtaLink) return;
     const origem = getOrigemAtual();
     el.checkoutCtaLink.dataset.origem = origem;
-    const rawUrl = typeof CHECKOUT_URL === "string" && CHECKOUT_URL.trim() ? CHECKOUT_URL.trim() : "#oferta";
-    if (
-      rawUrl.indexOf("SEU_CHECKOUT_AQUI") !== -1 ||
-      rawUrl.indexOf("COLE_AQUI") !== -1 ||
-      rawUrl === "#oferta"
-    ) {
-      el.checkoutCtaLink.href = "#oferta";
-      el.checkoutCtaLink.removeAttribute("target");
-      el.checkoutCtaLink.removeAttribute("rel");
-      return;
-    }
+    const configUrl = typeof CHECKOUT_URL === "string" ? CHECKOUT_URL.trim() : "";
+    const isPlaceholder =
+      !configUrl ||
+      configUrl.indexOf("SEU_CHECKOUT_AQUI") !== -1 ||
+      configUrl.indexOf("COLE_AQUI") !== -1 ||
+      configUrl === "#oferta";
+    const rawUrl = isPlaceholder ? KIWIFY_CHECKOUT_URL : configUrl;
     const sep = rawUrl.indexOf("?") === -1 ? "?" : "&";
     el.checkoutCtaLink.href = rawUrl + sep + "origem=" + encodeURIComponent(origem);
     el.checkoutCtaLink.target = "_blank";
